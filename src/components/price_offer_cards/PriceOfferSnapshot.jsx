@@ -18,6 +18,8 @@ import invoiceThumb from "../../assets/invoice_thumb.png";
 const PriceOfferSnapshot = ({ ...props }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  console.log(props);
+  const hasVat = Boolean(props.is_vat);
   const [selected, setSelected] = useState(false);
   const { isEditing, handleSelected } = useContext(PencilEditContext);
   const { handleSnackbarOpen } = useContext(SnackBarContext);
@@ -162,8 +164,36 @@ const PriceOfferSnapshot = ({ ...props }) => {
                 objectFit: 'cover',
                 left: 9,
               }}
-              onLoad={handleImageLoad} 
+              onLoad={handleImageLoad}
             />
+
+            {hasVat && !isLoading && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 10,
+                  right: 14,
+                  width: 52,
+                  height: 52,
+                  borderRadius: '50%',
+                  backgroundColor: '#1976d2',
+                  color: '#fff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  letterSpacing: 0.3,
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
+                  border: '2px solid #fff',
+                  transform: 'rotate(12deg)',
+                  pointerEvents: 'none',
+                  zIndex: 2,
+                }}
+              >
+                s DPH
+              </div>
+            )}
           </div>
         }
         {...props}
