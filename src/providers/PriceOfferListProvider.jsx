@@ -8,9 +8,13 @@ export const PriceOfferListContext = React.createContext(null);
 const pageSize = 21;
 
 export function PriceOfferListProvider({ children }) {
-  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState(() => Number(sessionStorage.getItem("offerListPage")) || 1);
+  const [offset, setOffset] = useState(() => (page - 1) * pageSize);
   const [pageCount, setPageCount] = useState(0);
-  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    sessionStorage.setItem("offerListPage", String(page));
+  }, [page]);
 
   const [data, isLoading, isFetching, error] = useUniversalGet('PRICE_OFFER', undefined, true, { offset });
   const [priceOfferList, setPriceOfferListState] = useState({});
