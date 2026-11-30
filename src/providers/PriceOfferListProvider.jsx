@@ -8,28 +8,46 @@ export const PriceOfferListContext = React.createContext(null);
 const pageSize = 21;
 
 export function PriceOfferListProvider({ children }) {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
+
   const [page, setPage] = useState(() => Number(sessionStorage.getItem("offerListPage")) || 1);
   const [offset, setOffset] = useState(() => (page - 1) * pageSize);
   const [pageCount, setPageCount] = useState(0);
 
+  // debounce so we don't fire a request on every keystroke
   useEffect(() => {
-    sessionStorage.setItem("offerListPage", String(page));
-  }, [page]);
+    const timeout = setTimeout(() => setDebouncedSearchTerm(searchTerm.trim()), 400);
+    return () => clearTimeout(timeout);
+  }, [searchTerm]);
 
-  const [data, isLoading, isFetching, error] = useUniversalGet('PRICE_OFFER', undefined, true, { offset });
-  const [priceOfferList, setPriceOfferListState] = useState({});
+  // new search (or cleared search) -> always start from the first page
+  useEffect(() => {
+    setOffset(0);
+    setPage(1);
+  }, [debouncedSearchTerm]);
+
+  // only persist the page when not searching
+  useEffect(() => {
+    if (!debouncedSearchTerm) {
+      sessionStorage.setItem("offerListPage", String(page));
+    }
+  }, [page, debouncedSearchTerm]);
+
+  // searchTerm takes priority: when present it is always part of the query
+  const queryParams = debouncedSearchTerm
+    ? { searchTerm: debouncedSearchTerm, offset }
+    : { offset };
+
+  const [data, isLoading, isFetching, error] = useUniversalGet('PRICE_OFFER', undefined, true, queryParams);
+  const [priceOfferList, setPriceOfferListState] = useState([]);
   const { deletePriceOffer } = useDeletePriceOffer();
   const { setIsEditing } = useContext(PencilEditContext);
 
   const setPriceOfferList = useCallback((updater) => {
     setPriceOfferListState((prevData) => {
       const newData = typeof updater === 'function' ? updater(prevData) : updater;
-
-      if (newData.length > pageSize) {
-        delete newData[newData.length - 1];
-      }
-  
-      return newData;
+      return newData.length > pageSize ? newData.slice(0, pageSize) : newData;
     });
   }, []);
 
@@ -37,10 +55,10 @@ export function PriceOfferListProvider({ children }) {
     if (!data) {
       return;
     }
-    
+
     setPageCount(Math.ceil(data.count / pageSize));
     setPriceOfferList(data.priceOffers);
-  }, [data]);
+  }, [data, setPriceOfferList]);
 
   const deleteFromContext = async (idList) => {
     const deletedIds = await deletePriceOffer(idList);
@@ -49,29 +67,27 @@ export function PriceOfferListProvider({ children }) {
       return;
     }
 
-    for (let id of deletedIds) {
-      setPriceOfferList(priceOfferList => 
-          priceOfferList.filter((priceOffer) => priceOffer.id !== id)
-      );
-    }
+    setPriceOfferList(prev => prev.filter((offer) => !deletedIds.includes(offer.id)));
 
     setOffset(0);
     setPage(1);
     setIsEditing(false);
-  }
+  };
 
   return (
-    <PriceOfferListContext.Provider value={{ 
-        priceOffer: priceOfferList, 
-        isLoading, 
-        isFetching, 
-        error, 
-        setPriceOfferList, 
-        deleteFromContext, 
-        setOffset, 
-        pageCount, 
-        page, 
-        setPage 
+    <PriceOfferListContext.Provider value={{
+        priceOffer: priceOfferList,
+        isLoading,
+        isFetching,
+        error,
+        setPriceOfferList,
+        deleteFromContext,
+        setOffset,
+        pageCount,
+        page,
+        setPage,
+        searchTerm,
+        setSearchTerm
       }}>
       {children}
     </PriceOfferListContext.Provider>
