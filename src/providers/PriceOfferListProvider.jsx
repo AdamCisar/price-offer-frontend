@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState, useCallback } from "react";
+import React, { useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useUniversalGet } from '../api/UniversalGet';
 import useDeletePriceOffer from '../hooks/useDeletePriceOffer';
 import { PencilEditContext } from "./PencilEditProvider";
@@ -22,7 +22,22 @@ export function PriceOfferListProvider({ children }) {
   }, [searchTerm]);
 
   // new search (or cleared search) -> always start from the first page
+  const prevSearchRef = useRef(debouncedSearchTerm);
+
   useEffect(() => {
+    if (prevSearchRef.current === debouncedSearchTerm) {
+      return; // mount, or no real change -> keep restored page
+    }
+
+    if (debouncedSearchTerm === "") {
+      const restoredPage = Number(sessionStorage.getItem("offerListPage")) || 1;
+      setPage(restoredPage);
+      setOffset((restoredPage - 1) * pageSize);
+      
+      return;
+    }
+
+    prevSearchRef.current = debouncedSearchTerm;
     setOffset(0);
     setPage(1);
   }, [debouncedSearchTerm]);
