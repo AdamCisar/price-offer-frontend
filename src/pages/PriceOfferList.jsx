@@ -7,11 +7,10 @@ import { PriceOfferListContext } from '../providers/PriceOfferListProvider';
 import { useContext } from 'react';
 
 const PriceOfferList = () => {
-    const { setOffset, page, setPage, pageCount } = useContext(PriceOfferListContext);
+    const { page, setPage, pageCount } = useContext(PriceOfferListContext);
 
     const onPageChange = (event, value) => {
       setPage(value);
-      setOffset((value - 1) * 21);
       window.scrollTo(0, 0);
     }
 

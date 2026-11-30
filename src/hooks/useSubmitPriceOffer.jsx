@@ -14,7 +14,7 @@ const initialState = {
 };
 
 const useSubmitPriceOffer = (onClose, duplicateFromId = undefined, priceOfferId = undefined) => {
-    const { setPriceOfferList, setPage, setOffset } = useContext(PriceOfferListContext);
+    const { setPriceOfferList, setPage } = useContext(PriceOfferListContext);
     const [formData, setFormData] = useState(initialState);
     const { handleSnackbarOpen } = useContext(SnackBarContext);
     const [sendData, isLoading, error] = useUniversalPost("PRICE_OFFER");
@@ -45,7 +45,6 @@ const useSubmitPriceOffer = (onClose, duplicateFromId = undefined, priceOfferId 
 
             setFormData(initialState);
             onClose();
-            setOffset(0);
             setPage(1);
             
           } catch (err) {

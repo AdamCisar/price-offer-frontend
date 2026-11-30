@@ -1,4 +1,5 @@
-import React, { useContext, useEffect, useState, useCallback, useRef } from "react";
+import React, { useContext, useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useUniversalGet } from '../api/UniversalGet';
 import useDeletePriceOffer from '../hooks/useDeletePriceOffer';
 import { PencilEditContext } from "./PencilEditProvider";
@@ -7,52 +8,78 @@ export const PriceOfferListContext = React.createContext(null);
 
 const pageSize = 21;
 
+function parsePageParam(rawPage) {
+  const parsed = Number(rawPage);
+  return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
+}
+
 export function PriceOfferListProvider({ children }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
 
-  const [page, setPage] = useState(() => Number(sessionStorage.getItem("offerListPage")) || 1);
-  const [offset, setOffset] = useState(() => (page - 1) * pageSize);
+  // Jediný zdroj pravdy pre page je URL
+  const page = parsePageParam(searchParams.get("page"));
+  const offset = (page - 1) * pageSize;
   const [pageCount, setPageCount] = useState(0);
 
-  // debounce so we don't fire a request on every keystroke
+  const setPage = useCallback((nextPageOrUpdater) => {
+    setSearchParams((prev) => {
+      const current = parsePageParam(prev.get("page"));
+      const rawNext = typeof nextPageOrUpdater === "function"
+        ? nextPageOrUpdater(current)
+        : nextPageOrUpdater;
+      const nextPage = Math.max(1, Number(rawNext) || 1);
+
+      if (nextPage === current) {
+        return prev;
+      }
+
+      const next = new URLSearchParams(prev);
+      if (nextPage <= 1) {
+        next.delete("page");
+      } else {
+        next.set("page", String(nextPage));
+      }
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  // debounce, aby sa neposielal request pri každom stlačení klávesu
   useEffect(() => {
     const timeout = setTimeout(() => setDebouncedSearchTerm(searchTerm.trim()), 400);
     return () => clearTimeout(timeout);
   }, [searchTerm]);
 
-  // new search (or cleared search) -> always start from the first page
   const prevSearchRef = useRef(debouncedSearchTerm);
+  const pageBeforeSearchRef = useRef(null);
 
   useEffect(() => {
     if (prevSearchRef.current === debouncedSearchTerm) {
-      return; // mount, or no real change -> keep restored page
-    }
-
-    if (debouncedSearchTerm === "") {
-      const restoredPage = Number(sessionStorage.getItem("offerListPage")) || 1;
-      setPage(restoredPage);
-      setOffset((restoredPage - 1) * pageSize);
-      
       return;
     }
 
+    const wasEmpty = prevSearchRef.current === "";
     prevSearchRef.current = debouncedSearchTerm;
-    setOffset(0);
-    setPage(1);
-  }, [debouncedSearchTerm]);
 
-  // only persist the page when not searching
-  useEffect(() => {
     if (!debouncedSearchTerm) {
-      sessionStorage.setItem("offerListPage", String(page));
+      setPage(pageBeforeSearchRef.current ?? 1);
+      pageBeforeSearchRef.current = null;
+      return;
     }
-  }, [page, debouncedSearchTerm]);
 
-  // searchTerm takes priority: when present it is always part of the query
-  const queryParams = debouncedSearchTerm
-    ? { searchTerm: debouncedSearchTerm, offset }
-    : { offset };
+    if (wasEmpty) {
+      pageBeforeSearchRef.current = page;
+    }
+
+    setPage(1);
+  }, [debouncedSearchTerm, page, setPage]);
+
+  const queryParams = useMemo(
+    () => (debouncedSearchTerm ? { searchTerm: debouncedSearchTerm, offset } : { offset }),
+    [debouncedSearchTerm, offset]
+  );
 
   const [data, isLoading, isFetching, error] = useUniversalGet('PRICE_OFFER', undefined, true, queryParams);
   const [priceOfferList, setPriceOfferListState] = useState([]);
@@ -84,7 +111,7 @@ export function PriceOfferListProvider({ children }) {
 
     setPriceOfferList(prev => prev.filter((offer) => !deletedIds.includes(offer.id)));
 
-    setOffset(0);
+    pageBeforeSearchRef.current = null;
     setPage(1);
     setIsEditing(false);
   };
@@ -97,7 +124,6 @@ export function PriceOfferListProvider({ children }) {
         error,
         setPriceOfferList,
         deleteFromContext,
-        setOffset,
         pageCount,
         page,
         setPage,
